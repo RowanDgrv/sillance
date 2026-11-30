@@ -742,6 +742,12 @@ table.rc-cmp td.num{text-align:right;font-weight:800}
 @media (max-width:980px){.week-row{grid-template-columns:1fr}}
 .cal-grid.cal-grid-day .week-row{grid-template-columns:1fr}
 .cal-grid.cal-grid-day .day{border-right:none}
+.week-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:0 0 8px 2px;font-size:var(--fs-sm);color:var(--muted)}
+.week-sum .ws-dates{letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+.week-sum .ws-k{letter-spacing:.08em;text-transform:uppercase;font-weight:700;font-size:11px}
+.week-sum b{color:var(--text,inherit);font-size:15px;font-variant-numeric:tabular-nums}
+.week-sum .ws-discs{display:flex;flex-wrap:wrap;gap:4px 10px}
+.week-sum .ws-disc{color:var(--c);font-weight:600}
 .week-row-label{font-size:var(--fs-sm);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 8px 2px}
 /* overlay grille du calendrier (7 colonnes = jours), révélé par body.grid-on */
 .cal-guides{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .26s ease;z-index:5}
