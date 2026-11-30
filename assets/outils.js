@@ -4,7 +4,7 @@
    Zones IDENTIQUES à celles de l'application (INTENSITY_MODELS de
    sillance-app.core.js) : un athlète qui calcule ses allures ici
    retrouve les mêmes dans Sillance.
-   Chaque page déclare <form data-tool="css|vma|ftp|riegel|karvonen|allure">.
+   Chaque page déclare <form data-tool="css|vma|ftp|riegel|karvonen|allure|vc">.
    ============================================================ */
 (function(){
   'use strict';
@@ -146,7 +146,48 @@
     track('allure');
   }
 
-  var TOOLS = { css: css, vma: vma, ftp: ftp, riegel: riegel, karvonen: karvonen, allure: allure };
+
+  // Vitesse critique en course (30/11/2026) : protocole de Galbraith et al. 2014 (1 200, 2 400 et 3 600 m
+  // à fond sur piste, 30 min de récup). Vitesse critique = pente de la droite distance-temps (moindres carrés).
+  // Repères marathon : Smyth & Muniz-Pumares 2020 (93 % à 2 h 30, ≈ 89 % à 3 h, ≈ 83 % à 4 h, lus sur leur figure).
+  function vc(form, out){
+    var pts = [[1200, parseTime(form.t1200.value)], [2400, parseTime(form.t2400.value)], [3600, parseTime(form.t3600.value)]]
+      .filter(function(p){ return isFinite(p[1]) && p[1] > 0; });
+    if(pts.length < 2) return out.innerHTML = '<p class="tool-err">Entre au moins deux temps, par exemple ton 1 200 m et ton 3 600 m (écris 4:10 ou 4.10 pour 4 minutes 10).</p>';
+    for(var i = 1; i < pts.length; i++) if(!(pts[i][1] > pts[i-1][1])) return out.innerHTML = '<p class="tool-err">Le temps doit augmenter avec la distance : vérifie tes chronos.</p>';
+    var n = pts.length, mt = 0, md = 0;
+    pts.forEach(function(p){ mt += p[1]/n; md += p[0]/n; });
+    var sxy = 0, sxx = 0;
+    pts.forEach(function(p){ sxy += (p[1]-mt)*(p[0]-md); sxx += (p[1]-mt)*(p[1]-mt); });
+    var cs = sxy / sxx, dprime = md - cs*mt;          // m/s, m
+    if(!(cs >= 2 && cs <= 7)) return out.innerHTML = '<p class="tool-err">Ce résultat (' + (cs*3.6).toFixed(1).replace('.', ',') + ' km/h) n\'est pas réaliste : vérifie tes temps.</p>';
+    var pace = 1000 / cs;                               // s/km
+    // Part de la vitesse critique tenue selon le temps final (Smyth & Muniz-Pumares 2020, figure 3) :
+    // 150 min 93 %, 180 min ≈ 89 %, 240 min ≈ 83 %, 360 min 79 %. Point fixe : temps prédit ↔ part tenue.
+    var CURVE = [[150, .93], [180, .89], [240, .83], [360, .79]];
+    function part(min){
+      if(min <= CURVE[0][0]) return CURVE[0][1];
+      for(var k = 1; k < CURVE.length; k++) if(min <= CURVE[k][0]){
+        var a = CURVE[k-1], b = CURVE[k]; return a[1] + (b[1]-a[1]) * (min-a[0]) / (b[0]-a[0]);
+      }
+      return CURVE[CURVE.length-1][1];
+    }
+    var T = 42195 / (cs * .85);
+    for(var it = 0; it < 30; it++) T = 42195 / (cs * part(T/60));
+    var pct = part(T/60), mPace = pace / pct, maxPace = pace / .94;
+    out.innerHTML = '<div class="tool-res"><div class="big">' + fmt(pace) + ' <small>/km</small> = ' + (cs*3.6).toFixed(1).replace('.', ',') + ' <small>km/h</small></div>'
+      + '<p>Ta vitesse critique : la plus haute vitesse que tu peux tenir en restant stable, proche de ton deuxième seuil (LT2).'
+      + (dprime > 0 ? ' Ta réserve au-dessus (D\') : environ <b>' + Math.round(dprime) + ' m</b>, une valeur beaucoup moins fiable que la vitesse critique.' : '') + '</p>'
+      + '<table class="ztab"><thead><tr><th>Repère</th><th>% vitesse critique</th><th>Valeur</th></tr></thead><tbody>'
+      + '<tr><td>' + dot(1) + 'Marathon estimé</td><td></td><td><b>≈ ' + hms(T) + '</b></td></tr>'
+      + '<tr><td>' + dot(2) + 'Allure marathon</td><td>' + Math.round(pct*100) + ' %</td><td><b>' + fmt(mPace) + '</b> /km</td></tr>'
+      + '<tr><td>' + dot(4) + 'Limite en première moitié</td><td>94 %</td><td><b>' + fmt(maxPace) + '</b> /km</td></tr>'
+      + '</tbody></table>'
+      + '<p class="tool-ex">Estimation tirée de plus de 25 000 marathoniens amateurs (Smyth et Muniz-Pumares, 2020), avec environ 8 % d\'erreur. Elle suppose une préparation marathon complète : sans volume ni sorties longues, compte plus large.</p></div>';
+    track('vc');
+  }
+
+  var TOOLS = { css: css, vma: vma, ftp: ftp, riegel: riegel, karvonen: karvonen, allure: allure, vc: vc };
   document.querySelectorAll('form[data-tool]').forEach(function(form){
     var out = document.getElementById(form.getAttribute('data-out'));
     var run = TOOLS[form.getAttribute('data-tool')];
