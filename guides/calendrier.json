@@ -72,6 +72,14 @@
   "publie": "2026-11-24"
  },
  {
+  "slug": "marathon-ralentissement-durabilite",
+  "date": "2026-11-30",
+  "theme": "Course à pied",
+  "titre": "Marathon : pourquoi on ralentit en fin de course",
+  "resume": "Ralentissement, mur, durabilité, glucides, volume : ce que disent les études sur le marathon, de l'amateur à l'élite.",
+  "publie": "2026-11-30"
+ },
+ {
   "slug": "glucides-pendant-effort-endurance",
   "date": "2026-12-01",
   "theme": "Nutrition",
@@ -96,15 +104,8 @@
   "publie": null
  },
  {
-  "slug": "marathon-ralentissement-durabilite",
-  "date": "2026-12-04",
-  "theme": "Course à pied",
-  "titre": "Marathon : pourquoi on ralentit en fin de course",
-  "resume": "Ralentissement, mur, durabilité, glucides, volume : ce que disent les études sur le marathon, de l'amateur à l'élite."
- },
- {
   "slug": "cadence-de-course-et-blessures",
-  "date": "2026-12-05",
+  "date": "2026-12-04",
   "theme": "Course à pied",
   "titre": "Cadence de course et blessures",
   "resume": "Moins de contraintes sur le genou en laboratoire, moins de blessures au tibia chez de jeunes coureurs, mais aucun bénéfice de plus dans le seul essai randomisé : ce que disent vraiment les études sur la cadence.",
