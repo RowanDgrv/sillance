@@ -95,6 +95,15 @@ const HYROX_STATIONS = [
   {key:'wallball',name:'Wall Balls',          unit:'reps',def:100,  weighted:true,  wDef:9,   short:'W.Ball'}
 ];
 function hyroxStation(key){ return HYROX_STATIONS.find(s=>s.key===key); }
+/* Durée estimée d'une station (30/11/2026) : secondes par mètre ou par répétition,
+   ordre de grandeur d'un athlète intermédiaire (1000 m SkiErg ≈ 4 min, 50 m de
+   sled push ≈ 1 min 30, 100 wall balls ≈ 5 min). Même table côté serveur
+   (_shared/intensity.ts). */
+const HX_SEC_PER_UNIT = {ski:0.24, sledpush:1.8, sledpull:2.4, burpee:3, row:0.23, farmer:0.45, lunges:2.4, wallball:3};
+function stationMinutes(ln){ const k=(hyroxStation(ln.station)||HYROX_STATIONS[0]).key; return (+ln.target||0)*(HX_SEC_PER_UNIT[k]||1)/60; }
+/* Une séance Hyrox mélange stations et course : toute ligne qui n'est pas une
+   station s'y lit comme de la course (allure, % VMA…). */
+function lineDisc(ln){ return (builderState.disc==='hyrox' && ln && ln.type!=='station') ? 'run' : builderState.disc; }
 /* matériel optionnel déclenché par mots-clés dans le titre de la séance.
    Ajoute ici tes propres tags (plaquettes, pull-buoy, etc.). */
 const GEAR_TAGS = {
@@ -3070,7 +3079,8 @@ function syncLegacyRace(a){
 function buildWeekRow(mon){
   const todayIso = iso(new Date());
   const race = currentRace();
-  let totalTss=0, totalMin=0, count=0, doneCount=0;
+  let totalTss=0, totalMin=0, count=0, doneCount=0, doneTss=0;
+  const minByDisc={};
   const maxDayTss = Math.max(60, ...Array.from({length:7},(_,i)=>{
     const s = planning[iso(addDays(mon,i))]||[];
     return s.reduce((a,x)=>a+x.tss,0);
@@ -3088,6 +3098,7 @@ function buildWeekRow(mon){
     totalMin += sessions.reduce((a,s)=>a+s.dur,0);
     count += sessions.length;
     doneCount += sessions.filter(s=>s.done).length;
+    sessions.forEach(s=>{ minByDisc[s.disc]=(minByDisc[s.disc]||0)+(s.dur||0); if(s.done) doneTss+=(s.tss||0); });
 
     // volume réalisé du jour, ventilé par sport (couleur = discipline).
     // Les barres réalisées ET la légende partagent le MÊME ordre (agrégé par
@@ -3163,7 +3174,31 @@ function buildWeekRow(mon){
     });
     row.appendChild(day);
   }
-  return { el: row, totalTss, totalMin, count, doneCount, race };
+  return { el: row, totalTss, totalMin, count, doneCount, doneTss, minByDisc, race };
+}
+
+/* Bandeau au-dessus de chaque semaine : charge totale prévue (TSS), durée,
+   nombre de séances, part réalisée et volume par sport. Pour que le coach
+   gère la charge à la semaine, pas seulement jour par jour. */
+const WEEK_SUM_TXT = {
+  fr:{load:'Charge semaine', planned:'prévus', done:'réalisé', s:'séance', p:'séances'},
+  en:{load:'Week load', planned:'planned', done:'done', s:'session', p:'sessions'},
+  es:{load:'Carga semanal', planned:'previstos', done:'realizado', s:'sesión', p:'sesiones'}
+};
+function weekSummaryEl(b, wMon, withDates){
+  const L = WEEK_SUM_TXT[window.SilI18n ? SilI18n.getLang() : 'fr'] || WEEK_SUM_TXT.fr;
+  const el = document.createElement('div');
+  el.className = 'week-sum';
+  const discs = Object.entries(b.minByDisc).filter(([,m])=>m>0).sort((a,c)=>c[1]-a[1])
+    .map(([d,m])=>`<span class="ws-disc" style="--c:${(DISC[d]||{color:'var(--muted)'}).color}">${(DISC[d]||{label:d}).label} ${fmtDur(Math.round(m))}</span>`).join('');
+  const pct = b.totalTss ? Math.round(b.doneTss/b.totalTss*100) : 0;
+  el.innerHTML = `
+    ${withDates?`<span class="ws-dates">${fmt.format(wMon)} → ${fmt.format(addDays(wMon,6))}</span>`:''}
+    <span class="ws-load"><span class="ws-k">${L.load}</span> <b>${b.totalTss}</b> TSS ${L.planned}</span>
+    <span class="ws-meta">${fmtDur(Math.round(b.totalMin))} · ${b.count} ${b.count>1?L.p:L.s}</span>
+    ${b.doneTss?`<span class="ws-done">${L.done} <b>${b.doneTss}</b> TSS (${pct} %)</span>`:''}
+    ${discs?`<span class="ws-discs">${discs}</span>`:''}`;
+  return el;
 }
 
 /* ============================================================
@@ -3240,12 +3275,7 @@ function render(){
   for(let w=0; w<nWeeks; w++){
     const wMon = addDays(mon, w*7);
     const built = buildWeekRow(wMon);
-    if(nWeeks>1){
-      const label = document.createElement('div');
-      label.className = 'week-row-label';
-      label.textContent = `${fmt.format(wMon)} → ${fmt.format(addDays(wMon,6))}`;
-      calGrid.appendChild(label);
-    }
+    if(calViewMode!=='day') calGrid.appendChild(weekSummaryEl(built, wMon, nWeeks>1));
     calGrid.appendChild(built.el);
     if(w===0) primary = built;
   }
@@ -3589,9 +3619,9 @@ function intensityColor(p){
   return c.Z6;           // anaérobie / sprint
 }
 function profLineMin(ln, disc){
-  if(ln.type==='station') return 4; // ~4 min par station Hyrox
+  if(ln.type==='station') return stationMinutes(ln);
   if(ln.metric==='dist'){
-    const kmh = disc==='swim'?3.5:(disc==='run'?12:30);
+    const kmh = disc==='swim'?3.5:((disc==='run'||disc==='hyrox')?12:30);
     return (ln.dist||0)/1000/kmh*60;
   }
   return (ln.dur?.h||0)*60 + (ln.dur?.m||0) + (ln.dur?.s||0)/60;
@@ -9316,6 +9346,14 @@ function defaultLine(type, disc){
   return base;
 }
 /* ligne Hyrox d'une station précise */
+/* ligne de course dans une séance Hyrox (30/11/2026) : 1 km à allure exacte
+   pour l'effort, le reste en temps et en zone comme une séance de course */
+function HX_RUN_LBL(){ return ({fr:'Course',en:'Run',es:'Carrera'})[window.SilI18n?SilI18n.getLang():'fr']||'Course'; }
+function hyroxRunLine(type){
+  const ln=defaultLine(type, 'run');
+  if(type==='exo'){ ln.metric='dist'; ln.dist=1000; ln.mode='exact'; ln.exact=exactDefault('run'); }
+  return ln;
+}
 function hyroxLine(stationKey){
   const st=hyroxStation(stationKey)||HYROX_STATIONS[0];
   return {lid:'l'+(builderUid++), type:'station', dur:{h:0,m:0,s:0},
@@ -9323,6 +9361,7 @@ function hyroxLine(stationKey){
 }
 /* valeur exacte par défaut selon le sport */
 function exactDefault(disc){
+  if(disc==='hyrox') disc='run';
   if(disc==='bike') return {kind:'power', w:250, tol:10};            // watts ± tol
   if(disc==='run')  return {kind:'pace', m:4, s:30, tol:5};          // allure ± tol (s)
   if(disc==='swim') return {kind:'time100', m:1, s:30, tol:3};       // /100m ± tol (s)
@@ -9330,6 +9369,7 @@ function exactDefault(disc){
 }
 /* options de type de cible exacte par sport */
 function exactKinds(disc){
+  if(disc==='hyrox') disc='run';   // seules les lignes de course d'une séance Hyrox ont une cible exacte
   // 'hr' (28/10/2026) : plage de FC en bpm saisie par le coach (ex. footing 120-150 bpm).
   if(disc==='bike') return [['power',tr('exact.watts')],['hr',tr('exact.hrBpm')],['pace',tr('exact.paceKm')],['speed','km/h'],['cadence',tr('exact.cadence')],['rpe',tr('exact.rpeNoSensor')]];
   if(disc==='run')  return [['pace',tr('exact.paceKm')],['hr',tr('exact.hrBpm')],['speed','km/h'],['time',tr('exact.totalTime')],['rpe',tr('exact.rpeNoSensor')]];
@@ -9607,7 +9647,7 @@ function renderBlocks(){
       <div class="bk-lines">${lines}</div>
       <div class="bk-addline">
         ${builderState.disc==='hyrox'
-          ? `<button data-addstation="">+ ${tr('builder.addStation')}</button>` + HYROX_STATIONS.map(s=>`<button data-addstation="${s.key}">${s.name}</button>`).join('')
+          ? `<button data-add="warmup">+ ${tr('lineType.warmup')}</button><button data-add="exo">+ ${HX_RUN_LBL()}</button><button data-add="recov">+ ${tr('lineType.recov')}</button><button data-add="cooldown">+ ${tr('lineType.cooldown')}</button><button data-addstation="">+ ${tr('builder.addStation')}</button>` + HYROX_STATIONS.map(s=>`<button data-addstation="${s.key}">${s.name}</button>`).join('')
           : `<button data-add="warmup">+ ${tr('lineType.warmup')}</button>
              <button data-add="exo">+ ${tr('lineType.exo')}</button>
              <button data-add="contre">+ ${tr('lineType.contre')}</button>
@@ -9654,7 +9694,8 @@ function estimateLineSpeedFor(ln, disc){
   return 12*((ln.pct||70)/100);
 }
 function lineMinutesFor(ln, disc){
-  if(ln.type==='station') return 1; // Hyrox : largeur symbolique, pas chronométrée par ligne
+  if(ln.type==='station') return stationMinutes(ln);
+  if(disc==='hyrox') disc='run';
   if(ln.metric==='reps') return Math.max(0.2, (ln.reps||0)*3/60); // ~3s/rep, hors repos (ligne dédiée)
   if(ln.metric==='dist'){
     const m = ln.dist||0;
@@ -9719,7 +9760,7 @@ function lnActionsHTML(ln, delLabel){
 
 function lineHTML(blk, ln){
   // ----- ligne HYROX (station) -----
-  if(builderState.disc==='hyrox' || ln.type==='station'){
+  if(ln.type==='station'){
     const st = hyroxStation(ln.station) || HYROX_STATIONS[0];
     const unitLbl = st.unit==='m' ? 'm' : 'reps';
     const stationSel = HYROX_STATIONS.map(s=>`<option value="${s.key}" ${s.key===ln.station?'selected':''}>${s.name}</option>`).join('');
@@ -9761,9 +9802,10 @@ function lineHTML(blk, ln){
     </div>`;
   }
 
-  const models = refsForDisc(builderState.disc).filter(k=>k!=='rpe');
+  const ld = lineDisc(ln);
+  const models = refsForDisc(ld).filter(k=>k!=='rpe');
   if(!ln.mode) ln.mode='zone';
-  if(!ln.exact) ln.exact=exactDefault(builderState.disc);
+  if(!ln.exact) ln.exact=exactDefault(ld);
 
   // bloc intensité : soit zone (%), soit exact
   let intHTML;
@@ -9782,7 +9824,7 @@ function lineHTML(blk, ln){
     const zCol = zIdx>=0 ? zoneColorAt(zIdx, zList.length) : 'var(--muted)';
     // zones perso compatibles avec la discipline de la séance (index d'origine gardé)
     const custZ = customZones().map((z,ci)=>({z,ci}))
-      .filter(({z})=>{ const m=INTENSITY_MODELS[z.ref]; return m && (m.disc===builderState.disc || m.disc==='all'); });
+      .filter(({z})=>{ const m=INTENSITY_MODELS[z.ref]; return m && (m.disc===ld || m.disc==='all'); });
     const zoneSel = `<select class="ln-zonesel" data-f="zonesel" style="--lz:${zCol}" title="${tr('builder.chooseWorkZone')}">
         ${zList.map((z,i)=>`<option value="${i}" ${i===zIdx?'selected':''}>${dispoSafe(z[0])}</option>`).join('')}
         ${zIdx<0?`<option value="-1" selected>${zn||'—'}</option>`:''}
@@ -9879,7 +9921,7 @@ function wireBlocks(){
     bkEl.querySelector('[data-act="delblock"]').onclick=()=>{ if(builderState.blocks.length>1){ builderState.blocks=builderState.blocks.filter(x=>x.bid!==blk.bid); renderBlocks(); } };
     bkEl.querySelector('[data-act="dup"]').onclick=()=>{ const copy=JSON.parse(JSON.stringify(blk)); copy.bid='b'+(builderUid++); copy.lines.forEach(l=>l.lid='l'+(builderUid++)); builderState.blocks.splice(bi+1,0,copy); renderBlocks(); };
     // ajout de lignes (normal)
-    bkEl.querySelectorAll('[data-add]').forEach(btn=> btn.onclick=()=>{ blk.lines.push(defaultLine(btn.dataset.add, builderState.disc)); renderBlocks(); });
+    bkEl.querySelectorAll('[data-add]').forEach(btn=> btn.onclick=()=>{ blk.lines.push(builderState.disc==='hyrox' ? hyroxRunLine(btn.dataset.add) : defaultLine(btn.dataset.add, builderState.disc)); renderBlocks(); });
     // ajout de stations Hyrox
     bkEl.querySelectorAll('[data-addstation]').forEach(btn=> btn.onclick=()=>{ blk.lines.push(hyroxLine(btn.dataset.addstation||undefined)); renderBlocks(); });
     // lignes
@@ -9921,8 +9963,8 @@ function wireBlocks(){
           ln.mode=btn.dataset.mode;
           if(ln.mode==='exact'){
             // (ré)initialise si la cible n'est pas valide pour ce sport
-            const validKinds = exactKinds(builderState.disc).map(k=>k[0]);
-            if(!ln.exact || !validKinds.includes(ln.exact.kind)) ln.exact=exactDefault(builderState.disc);
+            const validKinds = exactKinds(lineDisc(ln)).map(k=>k[0]);
+            if(!ln.exact || !validKinds.includes(ln.exact.kind)) ln.exact=exactDefault(lineDisc(ln));
           }
           renderBlocks();
         };
@@ -10025,6 +10067,7 @@ function zoneForPct(modelKey, pct){
   return pct>110?'au-dessus':'';
 }
 function lineMinutes(ln){
+  if(ln.type==='station') return stationMinutes(ln);
   if(ln.metric==='reps') return Math.max(0.2, (ln.reps||0)*3/60); // ~3s/rep, hors repos (ligne dédiée)
   // ligne en distance : on estime la durée à partir de l'allure/vitesse cible
   if(ln.metric==='dist'){
@@ -10037,7 +10080,7 @@ function lineMinutes(ln){
 }
 /* vitesse estimée (km/h) d'une ligne, pour convertir distance → durée */
 function estimateLineSpeed(ln){
-  const disc=builderState.disc;
+  const disc=lineDisc(ln);
   if(ln.mode==='exact' && ln.exact){
     const ex=ln.exact;
     if(ex.kind==='speed') return ex.kmh||0;
@@ -10061,7 +10104,8 @@ function lineIF(ln, disc){
   const hrIF = bpm => { if(!fcmax) return null; const p=fcPctOf(bpm, fcmax); return (fcRestOk(fcmax) ? p : (p-30)/0.7)/88; };
   const DEF={warmup:0.65, cooldown:0.62, recov:0.6, contre:0.7, educatif:0.7, exo:0.85};
   let v=null;
-  if(ln.metric==='reps') v=Math.min(1.4,(ln.rpe||7)*0.12);
+  if(ln.type==='station') v=0.95;   // station Hyrox : effort proche du seuil
+  else if(ln.metric==='reps') v=Math.min(1.4,(ln.rpe||7)*0.12);
   else if(ln.mode==='exact' && ln.exact){
     const e=ln.exact;
     if(e.kind==='pace'){ const sec=(e.m||0)*60+(e.s||0); if(sec&&thr) v=(3600/sec)/thr; }
@@ -10088,7 +10132,7 @@ function builderTotals(){
   let min=0, tss=0;
   builderState.blocks.forEach(blk=>{
     const blkMin=blk.lines.reduce((a,l)=>a+lineMinutes(l),0);
-    const blkTss=blk.lines.reduce((a,l)=>a+estimateLineTss(l,builderState.disc),0);
+    const blkTss=blk.lines.reduce((a,l)=>a+estimateLineTss(l,lineDisc(l)),0);
     min+=blkMin*blk.series; tss+=blkTss*blk.series;
   });
   return {min:Math.round(min), tss:Math.round(tss)};
@@ -10234,9 +10278,16 @@ document.getElementById('bDiscPick').addEventListener('change', e=>{
     renderShoePick();
     renderGearPick();
     if(builderState.disc==='hyrox'){
-      // convertit chaque bloc en stations Hyrox (une station par défaut si vide)
+      // 30/11/2026 : les lignes de course restent (une séance Hyrox mélange
+      // course et stations) ; seules les lignes de muscu deviennent des stations.
       builderState.blocks.forEach(blk=>{
-        blk.lines = blk.lines.map((ln,i)=> ln.type==='station' ? ln : hyroxLine(HYROX_STATIONS[i%HYROX_STATIONS.length].key));
+        blk.lines = blk.lines.map((ln,i)=> (ln.type==='station' || ln.metric!=='reps') ? ln : hyroxLine(HYROX_STATIONS[i%HYROX_STATIONS.length].key));
+        blk.lines.forEach(ln=>{
+          if(ln.type==='station') return;
+          if(!refsForDisc('run').includes(ln.model)) ln.model='vma';
+          const validKinds = exactKinds('run').map(k=>k[0]);
+          if(ln.exact && !validKinds.includes(ln.exact.kind)) ln.exact=exactDefault('run');
+        });
       });
     } else {
       // sport classique : reconvertit les stations en exercices + ajuste références et métrique
