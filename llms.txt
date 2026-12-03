@@ -27,6 +27,7 @@ Le coach planifie les séances, à la semaine ou par cycle complet, et chaque at
 ## Guides
 
 - [Tous les guides](https://sillance.app/guides/) : méthodes de terrain et études sur l'entraînement expliquées simplement
+- [Préparer le Semi de Paris en run club](https://sillance.app/guides/semi-de-paris-preparation-run-club/) : 10 semaines pour amener tout un run club au Semi de Paris : trois groupes d'allure, une séance collective par semaine, une sortie longue, puis une semaine test pour fixer l'objectif.
 - [Glucides pendant l'effort](https://sillance.app/guides/glucides-pendant-effort-endurance/) : 82 % des 61 études montrent un gain, la courbe plafonne vers 60 à 80 g par heure, et les 120 g n'ont pas encore prouvé leur intérêt : ce que disent les études sur les glucides pendant l'effort.
 - [Marathon : pourquoi on ralentit en fin de course](https://sillance.app/guides/marathon-ralentissement-durabilite/) : Ralentissement, mur, durabilité, glucides, volume : ce que disent les études sur le marathon, de l'amateur à l'élite.
 - [Entraînement polarisé 80/20](https://sillance.app/guides/entrainement-polarise-80-20/) : Seiler, Stöggl et Sperlich, méta-analyse 2024 : ce que la science dit de la répartition de l'intensité en endurance, chiffres à l'appui, et comment l'appliquer.
