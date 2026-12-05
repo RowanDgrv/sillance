@@ -27,6 +27,7 @@ Le coach planifie les séances, à la semaine ou par cycle complet, et chaque at
 ## Guides
 
 - [Tous les guides](https://sillance.app/guides/) : méthodes de terrain et études sur l'entraînement expliquées simplement
+- [Cadence de course et blessures](https://sillance.app/guides/cadence-de-course-et-blessures/) : Moins de contraintes sur le genou en laboratoire, moins de blessures au tibia chez de jeunes coureurs, mais aucun bénéfice de plus dans le seul essai randomisé : ce que disent vraiment les études sur la cadence.
 - [Préparer le Marathon de Paris en club](https://sillance.app/guides/marathon-de-paris-preparation-club/) : 16 semaines pour préparer le Marathon de Paris en club avec des coureurs de niveaux différents : les quatre phases, les sorties longues au temps et l'affûtage.
 - [Préparer le Semi de Paris en run club](https://sillance.app/guides/semi-de-paris-preparation-run-club/) : 10 semaines pour amener tout un run club au Semi de Paris : trois groupes d'allure, une séance collective par semaine, une sortie longue, puis une semaine test pour fixer l'objectif.
 - [Glucides pendant l'effort](https://sillance.app/guides/glucides-pendant-effort-endurance/) : 82 % des 61 études montrent un gain, la courbe plafonne vers 60 à 80 g par heure, et les 120 g n'ont pas encore prouvé leur intérêt : ce que disent les études sur les glucides pendant l'effort.
