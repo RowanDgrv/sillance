@@ -3289,7 +3289,9 @@ function openSessionActions(s, dateKey){
     <button class="adh-close" aria-label="${tr('common.close')}"><i class="ic ic-x"></i></button>
     <h3>${dispoSafe(s.title||'')}</h3>
     <p class="adh-sub">${fmtDur(s.dur)} · ${s.tss} TSS · ${s.zone||''}</p>
+    ${sessionProfileHTML(s) ? `<div class="sa-profile">${sessionProfileHTML(s)}</div>` : ''}
     <div class="addath-choices">
+      <button class="addath-choice" data-act="view" type="button"><i class="ic ic-chart"></i> <span class="addath-t">Voir la séance (graphique et détail)</span></button>
       <button class="addath-choice" data-act="edit" type="button"><i class="ic ic-edit"></i> <span class="addath-t">${tr('builder.editSession')}</span></button>
       <button class="addath-choice" data-act="move" type="button"><i class="ic ic-calendar"></i> <span class="addath-t">${tr('builder.moveSession') || 'Déplacer la séance'}</span></button>
       <button class="addath-choice" data-act="lib" type="button"><i class="ic ic-book"></i> <span class="addath-t">Enregistrer dans la bibliothèque</span></button>
@@ -3306,6 +3308,7 @@ function openSessionActions(s, dateKey){
   el.addEventListener('click', e=>{ if(e.target===el) close(); });
   document.addEventListener('keydown', function esc(ev){ if(ev.key==='Escape'){ close(); document.removeEventListener('keydown',esc); } });
   el.querySelector('[data-act="edit"]').onclick=()=>{ close(); openBuilder(dateKey, s); };
+  el.querySelector('[data-act="view"]').onclick=()=>{ close(); openModal(s, dateKey); };
   el.querySelector('[data-act="move"]').onclick=()=>{ close(); openMoveDatePicker(s, dateKey); };
   el.querySelector('[data-act="lib"]').onclick=()=>{
     saveSessionToLibrary(s); close();
