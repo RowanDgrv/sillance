@@ -247,5 +247,5 @@
   window.addEventListener('resize', place);
   document.addEventListener('scroll', function(e){ if(curInput && !(panel && panel.contains(e.target))) place(); }, true);
 
-  window.SilExercises = { ensure: ensure, count: EX.length, groupOf: groupOf, groupLabel: groupLabel };
+  window.SilExercises = { ensure: ensure, count: EX.length, groupOf: groupOf, groupLabel: groupLabel, list: EX };
 })();

@@ -7498,7 +7498,20 @@ function parseRunBikeShorthand(text, disc){
   return {blocks, unparsed};
 }
 // point d'entrée commun au panneau "écris ta séance", quel que soit le sport.
+// Muscu / cross training (10/12/2026) : SilExo.parse reconnaît les exercices FR ou EN
+function strengthFromShorthand(text){
+  const r=SilExo.parse(text);
+  const blocks=r.blocks.map(b=>({bid:'b'+(builderUid++), series:b.series, title:b.title||'', lines:b.items.map(it=>{
+    const ln=defaultLine('exo','strength');
+    ln.exercise=it.exercise;
+    if(it.metric==='time'){ ln.metric='time'; ln.dur={h:0,m:(it.dur&&it.dur.m)||0,s:(it.dur&&it.dur.s)||0}; ln.note=[it.exercise,it.note].filter(Boolean).join(' · '); ln.pct=75; ln.rpe=rpeFromPct(75, ln.model); }
+    else { ln.reps=it.reps; ln.weight=it.weight||0; if(it.note) ln.note=it.note; }
+    return ln;
+  })}));
+  return {blocks, unparsed:r.unparsed};
+}
 function parseShorthand(text, disc){
+  if(disc==='strength' && window.SilExo) return strengthFromShorthand(text);
   if(disc==='swim') return parseSwimShorthand(text);
   if(disc==='run' || disc==='bike') return parseRunBikeShorthand(text, disc);
   return {blocks:[], unparsed:[]};
@@ -7762,10 +7775,26 @@ function renderGearPick(){
 function toggleShorthandPanel(){
   const aside=document.getElementById('bShorthand');
   const modal=document.querySelector('.builder-modal');
-  const show = ['swim','run','bike'].includes(builderState.disc);
+  const show = ['swim','run','bike','strength'].includes(builderState.disc);
   if(aside) aside.style.display = show ? '' : 'none';
   if(modal) modal.classList.toggle('wide', show);
   if(show) updateShorthandCopy();
+  // Muscu (10/12/2026) : bibliothèque d'exercices avec dessins (sillance-exo-tools.js)
+  if(show && builderState.disc==='strength' && window.SilExo) ensureExoLibButton();
+  const exLib=document.getElementById('bExoLib'); if(exLib) exLib.style.display = builderState.disc==='strength' ? '' : 'none';
+}
+function ensureExoLibButton(){
+  SilExo.css();
+  if(document.getElementById('bExoLib')) return;
+  const go=document.getElementById('bShorthandGo'); if(!go) return;
+  const b=document.createElement('button'); b.type='button'; b.id='bExoLib'; b.className='b-exlib'; b.textContent='＋ '+SilExo.t('lib');
+  go.insertAdjacentElement('afterend', b);
+  b.onclick=()=> SilExo.openPicker(name=>{
+    let blk=builderState.blocks[builderState.blocks.length-1];
+    if(!blk){ blk=defaultBlockNew('strength'); blk.lines=[]; builderState.blocks.push(blk); }
+    const ln=defaultLine('exo','strength'); ln.exercise=name; ln.reps=10; ln.weight=0;
+    blk.lines.push(ln); renderBlocks();
+  });
 }
 // Libellé/placeholder du panneau : grammaire natation (distance+nage) vs
 // course/vélo (durée ou distance + zone) — textes différents, cf. i18n.
@@ -7773,6 +7802,11 @@ function updateShorthandCopy(){
   const isSwim = builderState.disc==='swim';
   const hintEl = document.querySelector('#bShorthand .b-shorthand-hint');
   const ta = document.getElementById('bShorthandInput');
+  if(builderState.disc==='strength' && window.SilExo){
+    if(hintEl){ hintEl.removeAttribute('data-i18n'); hintEl.textContent = SilExo.t('hint'); }
+    if(ta){ ta.removeAttribute('data-i18n-attr'); ta.placeholder = SilExo.t('ph'); }
+    return;
+  }
   const hintKey = isSwim ? 'builder.shorthandHint' : 'builder.shorthandHintRunBike';
   const phKey = isSwim ? 'builder.shorthandPlaceholder' : 'builder.shorthandPlaceholderRunBike';
   // on change aussi la CLÉ data-i18n : sinon la ré-application des traductions
@@ -7987,12 +8021,15 @@ function lineHTML(blk, ln){
   // ⇄ bascule vers une ligne chronométrée (repos, gainage tenu en temps…).
   if(builderState.disc==='strength' && ln.metric==='reps'){
     window.SilExercises?.ensure(); // suggestions d'exercices (sillance-exercises.js)
+    // dessin à côté du nom (10/12/2026) : chargé une fois, puis on redessine les lignes
+    if(window.SilExo){ SilExo.css(); if(!window.SilFigs && !window.__sxlWait){ window.__sxlWait=1; SilExo.ensureFigs(()=>renderBlocks()); } }
     return `<div class="ln ln-strength" data-lid="${ln.lid}" style="--lc:${T.c}">
       <span class="ln-grip">⠿</span>
       <select class="ln-type" data-f="type">${Object.entries(LINE_TYPES).map(([k,v])=>`<option value="${k}" ${k===ln.type?'selected':''}>${v.l}</option>`).join('')}</select>
       <div class="ln-exwrap">
         <button class="ln-mswitch" data-act="metricswitch" title="${tr('builder.switchRepsTime')}">⇄</button>
         <input type="text" class="ln-exercise" autocomplete="off" placeholder="${tr('builder.exercisePlaceholder')}" value="${dispoSafe(ln.exercise||'')}" data-f="exercise">
+        <span class="ln-exthumb">${window.SilExo?SilExo.thumb(ln.exercise||''):''}</span>
       </div>
       <div class="hx-target"><input type="number" min="1" max="100" value="${ln.reps||1}" data-f="reps"><span>${tr('builder.repsUnit')}</span></div>
       <div class="hx-weight"><input type="number" min="0" max="500" step="0.5" value="${ln.weight||0}" data-f="weight"><span>kg</span></div>
@@ -8167,7 +8204,7 @@ function wireBlocks(){
         const ev = (inp.tagName==='SELECT')?'change':'input';
         inp.addEventListener(ev,()=>{
           if(f==='type'){ ln.type=inp.value; renderBlocks(); }
-          else if(f==='exercise'){ ln.exercise=inp.value; }
+          else if(f==='exercise'){ ln.exercise=inp.value; const th=inp.parentNode&&inp.parentNode.querySelector('.ln-exthumb'); if(th&&window.SilExo) th.innerHTML=SilExo.thumb(inp.value); }
           else if(f==='reps'){ ln.reps=Math.max(1,+inp.value||1); updateBuilderSummary(); }
           else if(f==='weight'){ ln.weight=parseFloat(inp.value)||0; }
           else if(f==='rpe'){ ln.rpe=Math.max(1,Math.min(10,+inp.value||1)); updateBuilderSummary(); }
@@ -8569,7 +8606,7 @@ document.getElementById('bShorthandGo').addEventListener('click', ()=>{
     warn.textContent = tr('builder.shorthandUnparsed', {list: unparsed.join(' · ')});
   } else if(!blocks.length){
     warn.style.display='';
-    warn.textContent = tr(builderState.disc==='swim' ? 'builder.shorthandNothing' : 'builder.shorthandNothingRunBike');
+    warn.textContent = (builderState.disc==='strength' && window.SilExo) ? SilExo.t('nothing') : tr(builderState.disc==='swim' ? 'builder.shorthandNothing' : 'builder.shorthandNothingRunBike');
   } else {
     warn.style.display='none';
   }
