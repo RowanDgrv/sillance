@@ -3771,12 +3771,29 @@ function openModal(s, dateKey){
     ${strengthLoggable(s)?`<button class="btn" id="modalStrengthLog" style="width:100%;margin-bottom:9px;background:transparent;border:1px solid var(--line-strong);color:var(--text)"><i class="ic ic-clipboard"></i> ${SilStrength.t(s.strengthLog?'editLog':'openLog')}</button>`:''}
     ${s.done?`<button class="btn" id="openAnalysis" style="width:100%;margin-bottom:9px;background:var(--swim)"><i class="ic ic-chart"></i> ${tr('modal.detailedAnalysis')}</button>`:''}
     ${(s.blocksV2&&s.blocksV2.blocks&&s.blocksV2.blocks.length)?`<button class="btn" id="modalFit" style="width:100%;margin-bottom:9px;background:transparent;border:1px solid var(--line-strong);color:var(--text)"><i class="ic ic-download"></i> ${tr('fit.btn')}</button>`:''}
+    ${(window.SilSheet&&SilSheet.canShow(s))?`<button class="btn" id="modalSheet" style="width:100%;margin-bottom:9px;background:transparent;border:1px solid var(--line-strong);color:var(--text)"><i class="ic ic-download"></i> ${SilSheet.t('btn')}</button>`:''}
     ${canShowWatchBtn?`<button class="btn" id="modalSendWatch" style="width:100%;margin-bottom:9px;background:transparent;border:1px solid var(--line-strong);color:var(--text)"><i class="ic ic-send"></i> ${tr('watch.sendToMyWatch')}</button>`:''}
     ${!s.done?`<button class="btn" id="modalMove" style="width:100%;margin-bottom:9px;background:transparent;border:1px solid var(--line-strong);color:var(--text)"><i class="ic ic-calendar"></i> ${tr('builder.moveSession') || 'Déplacer la séance'}</button>`:''}
     <button class="btn" style="${s.done?'width:100%;background:transparent;border:1px solid var(--line-strong);color:var(--text)':''}">${s.done?tr('common.close'):tr('modal.gotItCoach')}</button>`;
   overlay.classList.add('open');
   modal.querySelector('.close').onclick = closeModal;
-  modal.querySelectorAll('.btn').forEach(btn=>{ if(btn.id!=='openAnalysis' && btn.id!=='modalSendWatch' && btn.id!=='modalMove' && btn.id!=='modalStrengthLog' && btn.id!=='modalFit') btn.onclick = closeModal; });
+  modal.querySelectorAll('.btn').forEach(btn=>{ if(btn.id!=='openAnalysis' && btn.id!=='modalSendWatch' && btn.id!=='modalMove' && btn.id!=='modalStrengthLog' && btn.id!=='modalFit' && btn.id!=='modalSheet') btn.onclick = closeModal; });
+  const msh = modal.querySelector('#modalSheet');
+  if(msh) msh.onclick = ()=>{
+    // Fiche séance imprimable (10/12/2026, sillance-session-sheet.js)
+    const hx = ln=>hyroxStation(ln.station)||{};
+    const kg = ln=>ln.weight?` @ ${ln.weight} kg`:'';
+    closeModal();
+    SilSheet.open(s, {
+      discLabel: (DISC[s.disc]||{}).label||'',
+      coachName: (window.PF&&PF.profile&&PF.profile.full_name)||'',
+      lineName: ln=> ln.type==='station' ? (hx(ln).name||'') : ((ln.exercise&&String(ln.exercise).trim()) || (LINE_TYPES[ln.type]?LINE_TYPES[ln.type].l:'')),
+      lineAmount: ln=> ln.type==='station' ? `${ln.target||0} ${hx(ln).unit==='reps'?tr('builder.repsUnit'):'m'}${kg(ln)}`
+        : ln.metric==='reps' ? `${ln.reps||0} ${tr('builder.repsUnit')}${kg(ln)}`
+        : ln.metric==='dist' ? `${ln.dist||0} m`
+        : (typeof fmtLineDur==='function' ? fmtLineDur(ln.dur) : `${(ln.dur&&ln.dur.m)||0}'`)
+    });
+  };
   const mf = modal.querySelector('#modalFit');
   if(mf) mf.onclick = ()=>{ downloadGarminFit(s); };
   const sl = modal.querySelector('#modalStrengthLog');
